@@ -1,0 +1,10 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+.env
+.env.*
+.neon
+.DS_Store
+*.tsbuildinfo
+test-results-site

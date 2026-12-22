@@ -1,0 +1,87 @@
+name: Test and deploy
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e -- --trace off
+
+  deploy:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+      pages: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+
+      - name: Deploy the login function
+        id: login
+        env:
+          NEON_CLI: neon@9.22.5
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ secrets.NEON_PROJECT_ID }}
+          ALLOWED_EMAILS: ${{ secrets.ALLOWED_EMAILS }}
+          # The only site that can use the function. Change it if the app moves to another address.
+          ALLOWED_ORIGIN: https://notes.leoneralabs.com
+        run: |
+          if [ -z "$NEON_API_KEY" ] || [ -z "$NEON_PROJECT_ID" ] || [ -z "$ALLOWED_EMAILS" ]; then
+            echo "::warning::The Neon secrets are missing, so nobody can log in yet. See the README."
+            exit 0
+          fi
+          npx --yes "$NEON_CLI" functions deploy login \
+            --src functions/login.ts \
+            --env "ALLOWED_EMAILS=$ALLOWED_EMAILS" \
+            --config-var "ALLOWED_ORIGIN=$ALLOWED_ORIGIN" \
+            --no-analytics
+          url=$(npx --yes "$NEON_CLI" functions get login --output json --no-analytics | jq -er .invocation_url)
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Build the site
+        env:
+          VITE_LOGIN_URL: ${{ steps.login.outputs.url }}
+        run: |
+          export BUILD_NAME="${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}"
+          npm run build
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+      - id: pages
+        uses: actions/deploy-pages@v4
