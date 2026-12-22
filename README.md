@@ -28,7 +28,9 @@ account, so publish the site on a domain that you do not share with other pages.
 
 1. **Neon**: create a project at [console.neon.tech](https://console.neon.tech) in a region with Functions (Ohio,
    N. Virginia, Frankfurt or Singapore), and an API key in the account settings.
-2. **GitHub → Settings → Secrets and variables → Actions**: add these repository secrets.
+2. **GitHub → Settings → Actions → General**: choose **Allow all actions and reusable workflows**. Without it GitHub
+   neither tests nor publishes anything.
+3. **GitHub → Settings → Secrets and variables → Actions**: add these repository secrets.
 
    | Secret | Value |
    |---|---|
@@ -36,11 +38,11 @@ account, so publish the site on a domain that you do not share with other pages.
    | `NEON_PROJECT_ID` | The project ID, in the project settings of Neon |
    | `ALLOWED_EMAILS` | The Simplenote emails that can log in, separated by commas |
 
-3. **GitHub → Settings → Pages**: choose **GitHub Actions** as the source, and set `notes.leoneralabs.com` as the custom
+4. **GitHub → Settings → Pages**: choose **GitHub Actions** as the source, and set `notes.leoneralabs.com` as the custom
    domain.
-4. **DNS of leoneralabs.com**: add a `CNAME` record from `notes` to `leonardoramirezr.github.io`. When GitHub has the
+5. **DNS of leoneralabs.com**: add a `CNAME` record from `notes` to `leonardoramirezr.github.io`. When GitHub has the
    certificate, turn on **Enforce HTTPS**.
-5. Push to `main`, or run the **Test and deploy** workflow. It deploys the function, builds the site with its address
+6. Push to `main`, or run the **Test and deploy** workflow. It deploys the function, builds the site with its address
    and publishes it.
 
 Without the Neon secrets the site is still published, and the login screen says that it is not set up.
